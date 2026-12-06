@@ -393,7 +393,7 @@ Debug 配置默认 `PublicizeSts=false`，跳过 Publicizer 以加快构建。
 - **游戏引擎** Godot 4.5（.NET）
 - **目标框架** .NET 9.0
 - **Mod 框架** Harmony（运行时 IL 补丁）+ 游戏原生 `[ModInitializer]` 入口
-- **程序集混淆** Krafs.Publicizer（构建时把 `sts2.dll` 内部成员公开化）
+- **程序集公开化** Krafs.Publicizer（构建时把 `sts2.dll` 的 internal 成员公开化；Debug 配置跳过）
 - **资源打包** BSchneppe.StS2.PckPacker（`Shun` 与 `Tweaks` 两个模块）
 - **CI/CD** GitHub Actions + NexusMods 自动上传
 
