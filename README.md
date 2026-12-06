@@ -266,7 +266,7 @@ STS2-ShunMod/
     ├── ci.yml                          # push/PR 构建 + 打包 5 个 zip
     ├── release.yml                     # 手动发版（GitHub Release + NexusMods）
     ├── update-nxm-description.yml      # 同步 NexusMods 描述
-    └── dingtalk-notify.yml             # 构建通知
+    └── dingtalk-notify.yml             # push / PR / Issue 钉钉通知
 ```
 
 ---
