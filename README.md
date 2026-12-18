@@ -94,7 +94,7 @@
 | `RemovePowerCardsOnPlay` | `false` | 打出 Power 卡后将其移出牌组 |
 | `SkipNegativePowers` | `false` | 减益型 Power（含数值为负的增益）不带到下一场 |
 | `SkipNonCombatOriginPowers` | `false` | 战斗外获得的 Power 不带到下一场 |
-| `UsePersistWhitelist` | `true` | 只持久化白名单内 Power |
+| `UsePersistWhitelist` | `true` | 启用「白名单豁免」：命中 `DefaultExcludedStatPowers` 的 Power 若同时进了 `PersistWhitelist` 就保留。白名单默认为空，所以默认行为是**排除那 4 个属性修正型、其余全部持久化**，不是「只持久化白名单内的」 |
 | `PersistWhitelist` | 空 | 强制保留（优先级高于默认排除） |
 | `DefaultExcludedStatPowers` | 力量/敏捷/临时力量/临时敏捷 | 默认排除，避免属性滚雪球 |
 | `PowerBlacklist` | `NightmarePower`、`OverflowPower` | 持有战斗内临时状态，跨战斗会导致空引用，永不持久化 |

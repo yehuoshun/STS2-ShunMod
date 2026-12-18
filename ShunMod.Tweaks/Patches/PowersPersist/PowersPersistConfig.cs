@@ -37,9 +37,10 @@ public static class PowersPersistConfig
     };
 
     /// <summary>
-    ///     开启后，只持久化 PersistWhitelist 白名单中的 Power；
-    ///     关闭时持久化所有 Power（含数值堆叠型，跨战斗复利自担）。
-    ///     默认开启：配合 DefaultExcludedStatPowers，默认只排除力量/敏捷属性修正型，其余照旧保留。
+    ///     开启后，命中 DefaultExcludedStatPowers 的 Power 会被排除，除非它同时出现在 PersistWhitelist 里（白名单=豁免，不是准入）；
+    ///     关闭时连 DefaultExcludedStatPowers 也一并持久化（含数值堆叠型，跨战斗复利自担）。
+    ///     PowerBlacklist 无论开关如何都排除。
+    ///     默认开启 + 白名单为空 = 只排除力量/敏捷/临时力量/临时敏捷，其余照旧保留。
     /// </summary>
     public static bool UsePersistWhitelist { get; set; } = true;
 
