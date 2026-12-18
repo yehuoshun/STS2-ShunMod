@@ -56,8 +56,13 @@
 | 名称 | 说明 |
 |---|---|
 | ✨ 附魔 | 休息处新增「附魔」选项：随机预选一种附魔，选牌后施加 5 层（已附魔则替换/叠加）。 |
+| 🏋️ 锻炼（改造原版） | 拿到「无限壶铃」后，`ShunModInfiniteGirya.TryModifyRestSiteOptions` 会额外塞进一个不检查次数上限的 LIFT 选项（`ShunModLiftRestSiteOption`，复用原版 `OptionId = "LIFT"`），效果是可无限次锻炼。 |
 
-> 选项注入走 `RestSiteOption.Generate` + `NRestSiteRoom.UpdateRestSiteOptions` 两处 Harmony 补丁；本地化注册必须挂在 `NMainMenu._Ready`（此时 `LocManager` 才就绪），不能放在 `ModEntry.Initialize`。
+> 注入休息处选项有两条路，别只记一条：
+> ① **全局新增**走 Harmony Patch `RestSiteOption.Generate` 的 Postfix（见 `ShunMod.Shun/RestSite/EnchantRestSitePatch.cs`）；
+> ② **跟着遗物走**覆写遗物的 `TryModifyRestSiteOptions(player, options)`（见 `ShunModInfiniteGirya.cs:64-70`），没有该遗物时不会出现在休息处。
+> 两条路的本地化注册都必须挂在 `NMainMenu._Ready`（此时 `LocManager` 才就绪），不能放在 `ModEntry.Initialize`。
+> 另有 `ShunMod.Shun/RestSite/RestSiteOptionsPatch.cs` 补丁 `NRestSiteRoom.UpdateRestSiteOptions`，只负责把排好的选项写回界面（布局），不负责新增选项。
 
 ---
 
@@ -197,10 +202,13 @@ STS2-ShunMod/
 │       │   ├── cards/shunCards/colorless/   # 卡牌立绘
 │       │   ├── relics/shunRelics/           # 遗物图标（含 _outline）
 │       │   └── ui/rest_site/                # 休息处选项图标
-│       └── localization/               # zhs / eng 双语
-│           ├── cards.json              # 卡牌标题/描述
-│           ├── relics.json             # 遗物标题/描述
-│           └── rest_site_ui.json       # 休息处选项文案
+│       └── localization/               # zhs / eng 各 14 份 JSON（同文件名成对）
+│           ├── cards.json              # 卡牌标题/描述（有内容）
+│           ├── relics.json             # 遗物标题/描述（有内容）
+│           ├── rest_site_ui.json       # 休息处选项文案（有内容，但缺代码注入的那个自定义描述键，见 AGENTS.md 坑点 11）
+│           └── 其余 11 份              # ancients / card_reward_ui / characters / enchantments /
+│                                       # encounters / gameplay_ui / modifiers / monsters / orbs /
+│                                       # powers / settings_ui 目前都是 {} 占位，改原版内容时才需要填
 │
 ├── ShunMod.Tweaks/                     # 数值/机制修改
 │   ├── ShunMod.Tweaks.csproj           # AssemblyName: ShunMod_Tweaks → 引用 Core
@@ -282,7 +290,7 @@ STS2-ShunMod/
 public class MyCard : CardModel
 {
     public MyCard()
-        : base(1, CardType.Attack, CardRarity.Common, TargetType.Enemy)
+        : base(1, CardType.Attack, CardRarity.Common, TargetType.Self)
     {
     }
 
@@ -295,15 +303,26 @@ public class MyCard : CardModel
 }
 ```
 
+> 目标类型（`TargetType.*`）与能量数请按卡牌实际需求填；**仓库里目前只出现过 `TargetType.Self`**（两张新卡都是自目标），其余成员名本机没有 `sts2.dll`，无法核实，别照抄 AI 给的枚举名。完整签名与检查清单见 `docs/templates/NewCard.cs.txt`。
+
 `ShunMod.Shun/ModEntry.cs` 里的 `ContentRegistry.RegisterAll()` 会在启动时扫描所有 `[CardPool]` / `[RelicPool]` 类并注册到对应池。**一个类只能标记一种 Pool 类型**，多重标记会被跳过。路径工具类 `ShunCard` / `ShunRelic` 自动生成资源路径，非无色卡需传 `color` 参数（如 `ShunCard.PortraitPath<T>("ironclad")`）。
 
 ### 添加新遗物
 
-继承 `ShunRelicModel<自身类>` + `[RelicPool(typeof(SharedRelicPool))]`，泛型参数必须填自身类，否则图标路径生成失败。模板见 `docs/templates/NewRelic.cs.txt`。
+继承 `ShunRelicModel<自身类>` + `[RelicPool(typeof(SharedRelicPool))]`，泛型参数必须填自身类，否则图标路径生成失败。遗物类**没有构造函数**，稀有度写属性 `public override RelicRarity Rarity => RelicRarity.Rare;`；图标路径三个属性基类已覆写，别自己写。可用的 hook 里仓库内实证过的有 `TryModifyRestSiteOptions`（见 `ShunModInfiniteGirya.cs:64`）与 `TryModifyRewards`（见 `ShunModBossTrophy.cs:23`）。模板见 `docs/templates/NewRelic.cs.txt`。
+
+### 添加新休息处选项
+
+放在 `ShunMod.Shun/RestSite/`，继承 `RestSiteOption(owner)`，并按「是不是跟着遗物走」选注入方式：
+
+- 全局常驻 → 同目录建 Patch 类，Postfix `RestSiteOption.Generate` 里 `__result.Add(new XxxOption(player))`（参照 `EnchantRestSitePatch.cs`）。
+- 需要先满足条件（如持有某遗物）→ 覆写遗物的 `TryModifyRestSiteOptions(player, options)`（参照 `ShunModInfiniteGirya.cs:64-70`）。
+
+本地化必须走挂 `NMainMenu._Ready` 的 Patch（参照 `ShunMod.Shun/Patches/EnchantLocalizationPatch.cs`，带 `_registered` 幂等标志），键写进 zhs + eng 两份 `rest_site_ui.json`。模板见 `docs/templates/NewRestSite.cs.txt`。
 
 ### 添加新补丁
 
-写入对应模块的 `Patches/` 目录即可，命名约定 `{功能}Patch`：
+写入对应模块的 `Patches/` 子目录即可（Tweaks 下现有 `Combat` / `Cards` / `Overflow` / `PowersPersist`）。命名约定 `{功能}Patch`，已有两个例外（`InfiniteUpgrade.cs`、`ShowTotalDamage.cs` 没带后缀，不必为对齐去改名）。目标类型编译期拿不到时用裸 `[HarmonyPatch]` + `private static MethodInfo? TargetMethod()` 反射定位（参照 `Patches/Combat/BlockRetentionPatch.cs:13-19`）。
 
 ```csharp
 namespace ShunMod.Tweaks.Patches.Combat;
@@ -334,7 +353,11 @@ internal static class CompatibilityPatches
 
 ### 本地化
 
-改 `ShunMod.Shun/assets/localization/{zhs,eng}/*.json`，键名格式 `SHUN_MOD_{大写下划线名}.title` / `.description`。Power 类没有 assets 本地化文件，统一由各 `*LocalizationPatch` 在 `NMainMenu._Ready` 时 `MergeWith` 注入（键名 = `ModelDb` 对类名的 slugify，如 `OVERFLOW_POWER`）。
+改 `ShunMod.Shun/assets/localization/{zhs,eng}/*.json`，两侧文件名一一对应。已落地的键名格式（实测）：
+
+- 卡牌 / 遗物：`SHUN_MOD_{类名大写下划线}.title` / `.description`，如 `ShunModBossTrophy` → `SHUN_MOD_BOSS_TROPHY.title`。**前缀由类名推导**，改类名等于改键，zhs / eng 两份要一起改（见 AGENTS.md 坑点 10）。
+- 休息处选项：`OPTION_{OptionId}.name` / `.description` / `.prompt`（如 `OPTION_ENCHANT.name`），**不是** `.title/.description`。附魔那条还有个自定义描述键只写在 C# 里，JSON 没有（坑点 11）。
+- Power 类没有 assets 本地化文件，统一由各 `*LocalizationPatch` 在 `NMainMenu._Ready` 时 `MergeWith` 注入（键名 = `ModelDb` 对类名的 slugify，如 `OVERFLOW_POWER`）。
 
 ### 版本号
 
@@ -344,6 +367,11 @@ internal static class CompatibilityPatches
 git config core.hooksPath .githooks
 ```
 
+两个坑（实测）：
+
+- 这是**每个克隆各自手动**开的配置，别人没开就不会 bump，所以四个模块的 JSON 版本可能悄悄不动（当前：Core `v0.0.32` / Shun `v0.0.132` / Tweaks `v0.0.111` / Compat `v0.0.71`，值本身带 `v` 前缀）。改完内容自己核对一眼。
+- 钩子是 Python 脚本（`#!/usr/bin/env python3`）。Windows 上如果 `python3` 只有 Microsoft Store 的执行别名，`git commit` 会被它直接打断（报 `env: failed to run command '.githooks/pre-commit': Permission denied`）。要么装真 Python 并保证 `python3` 可执行，要么别启用这个钩子。
+
 ---
 
 ## 构建
@@ -352,14 +380,21 @@ git config core.hooksPath .githooks
 
 - .NET 9.0 SDK
 - Godot 4.5.1（导出 `.pck` 用；只构建 dll 时可省）
-- 已安装 Slay the Spire 2（提供 `sts2.dll` / `0Harmony.dll` 引用）
+- 能拿到 `sts2.dll` + `0Harmony.dll` 两个引用：**装了游戏**（csproj 从 `$(Sts2DataDir)` 取，即 `<Sts2Path>/data_sts2_windows_x86_64`），或者**没装游戏**就把这两个 dll 放进任意目录（CI 放 `deps/`）并传 `-p:Sts2DataDir=<该目录>`
 
 ### 本地构建
 
 ```bash
-# 编辑 Sts2PathDiscovery.props，设置 Sts2Path 指向 STS2 安装目录
-dotnet build STS2_ShunMod.sln
+# 情况 A：装了游戏，路径探测能命中（Steam 默认库 / 注册表 InstallLocation）
+dotnet build STS2_ShunMod.sln -c Release
+
+# 情况 B：没装游戏，手动指引用 dll 目录（与 CI 同一招）
+dotnet build STS2_ShunMod.sln -c Release -p:Sts2DataDir="$PWD/deps"
 ```
+
+要长期固定路径，就在仓库根建 `Directory.Build.props`（已在 `.gitignore` 里，不会提交）写 `<Sts2Path>` 或 `<Sts2DataDir>`；MSBuild 会先读它，`Sts2PathDiscovery.props` 只在变量为空时探测，**不需要也不应该去改 props 文件本体**（它注释里提的 `local.props` 其实没有任何地方 import，写了不生效）。
+
+探测不到 dll 时构建直接硬失败，报错原文：` Slay the Spire 2 data not found at path '<...>'`（来自 `ShunMod.Core.csproj` 的 `CheckDependencyPaths`）。
 
 `Sts2PathDiscovery.props` 会自动探测 Steam / 注册表路径；Windows 下 `ModsPath = $(Sts2Path)/mods/`，构建后 dll + json 自动复制到该目录。
 
@@ -382,7 +417,9 @@ Debug 配置默认 `PublicizeSts=false`，跳过 Publicizer 以加快构建。
 
 ### CI
 
-`ci.yml` 在 push / PR 到 `main` 时触发：从 release `0.107.1` 拉 `sts2.dll` + `0Harmony.dll` 到 `deps/`，`dotnet build STS2_ShunMod.sln -c Release`，再用 Godot headless 导出 `.pck`，最后打 5 个 zip（4 个单模块 + `STS2_ShunMod.zip`）。
+`ci.yml` 在 push / PR 到 `main` 时触发（也可手动 `workflow_dispatch`）：从本仓 release `0.107.1` 拉 `sts2.dll` + `0Harmony.dll` 到 `deps/`（带 actions/cache），`dotnet build STS2_ShunMod.sln -c Release -m -p:Sts2DataDir="$(realpath deps)" --no-restore`，再用 Godot headless（`4.5.1-stable`，导出预设 `BasicExport`）导出 `.pck`，最后打 5 个 zip（4 个单模块 + `STS2_ShunMod.zip`）。`DEPS_VERSION` / `GODOT_VERSION` 都在 `ci.yml` 顶部的 `env:` 里改。
+
+> CI 绿不等于产物齐：Godot 下载失败或导出失败那两步是 `exit 0` / 只打 ⚠️ 的软失败，Tweaks 的 `.pck` 找不到时也只是警告。发版前去看 artifact 里到底有没有 pck。同理，release 上没有对应版本的 `sts2.dll` 时，CI 会在 Check deps 这步明确失败并提示 `gh release upload <版本> sts2.dll 0Harmony.dll`。
 
 `release.yml` 为手动触发（`workflow_dispatch`）：tag 默认取四个模块 JSON 里的最高版本，自动生成按 feat/fix/refactor 分组的 release notes，上传 NexusMods 并创建 GitHub Release。
 
@@ -409,7 +446,7 @@ Debug 配置默认 `PublicizeSts=false`，跳过 Publicizer 以加快构建。
 
 ## 许可
 
-MIT
+MIT，条款见仓库根的 [`LICENSE`](./LICENSE) 文件。
 
 ---
 
