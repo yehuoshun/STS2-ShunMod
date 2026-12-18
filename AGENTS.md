@@ -33,7 +33,7 @@ ShunMod.Core          ← 基础框架，无依赖
 |------|------|
 | 加新卡牌 | `ShunMod.Shun/Cards/` 新建类，继承 `CardModel(能量, CardType, CardRarity, TargetType)`，加 `[CardPool(typeof(...))]`，模板 `docs/templates/NewCard.cs.txt` |
 | 加新遗物 | `ShunMod.Shun/Relics/` 新建类，继承 `ShunRelicModel<T>`（T=自身类），加 `[RelicPool(typeof(...))]`，模板 `docs/templates/NewRelic.cs.txt` |
-| 加休息处选项 | `ShunMod.Shun/RestSite/` 新建类，继承 `RestSiteOption` + 同目录 Patch `RestSiteOption.Generate`，模板 `docs/templates/NewRestSite.cs.txt`；参照 `EnchantRestSiteOption.cs` / `EnchantRestSitePatch.cs` |
+| 加休息处选项 | `ShunMod.Shun/RestSite/` 新建类，继承 `RestSiteOption`。注入两条路：全局新增走同目录 Patch `RestSiteOption.Generate`（`EnchantRestSitePatch.cs`）；跟着遗物走则覆写遗物 `TryModifyRestSiteOptions(player, options)`（`ShunModInfiniteGirya.cs:64-70`，「无限锻炼」就是这么做的）。模板 `docs/templates/NewRestSite.cs.txt` |
 | 加游戏机制修改 | `ShunMod.Tweaks/Patches/{Combat,Cards,Overflow,PowersPersist}/` 新建 Harmony Patch 类，模板 `docs/templates/NewPatch.cs.txt` |
 | 加护盾/生命超限（命银行） | `ShunMod.Tweaks/Patches/Overflow/`，开关与阈值在同目录 `OverflowConfig.cs` / `OverflowLifeConfig.cs`（`public static class` + 静态属性，无 Config 目录） |
 | 加能力跨战斗持久化 | `ShunMod.Tweaks/Patches/PowersPersist/`，白名单与开关在同目录 `PowersPersistConfig.cs`，落盘走 `PowersPersistStore.cs` |
@@ -53,7 +53,7 @@ ShunMod.Core          ← 基础框架，无依赖
 
 ### 内容自动注册（Core）
 
-`ContentRegistry.RegisterAll(assembly)` 扫描 `[CardPool]` / `[RelicPool]` 特性，自动注册到游戏卡池。休息处选项**不走**这套，靠 Harmony Patch `RestSiteOption.Generate` 注入。
+`ContentRegistry.RegisterAll(assembly)` 扫描 `[CardPool]` / `[RelicPool]` 特性，自动注册到游戏卡池。休息处选项**不走**这套：全局选项靠 Harmony Patch `RestSiteOption.Generate` 注入，条件选项（要持某遗物才出现）靠覆写遗物的 `TryModifyRestSiteOptions(player, options)`（实证：`ShunModInfiniteGirya.cs:64-70`）。
 
 ### 兼容补丁约定（Compat）
 
@@ -144,7 +144,7 @@ CI 失败 → 回传错误 → Agent 修 → 再来一轮
 6. **RestSiteOption 的本地化注册必须走 Patch**：不能直接在 ModEntry.Initialize 中注册（此时 LocManager 未就绪），必须挂载到 `NMainMenu._Ready` 的 Harmony Postfix 中。参照 `ShunMod.Shun/Patches/EnchantLocalizationPatch.cs`（带 `_registered` 幂等标志）。
 7. **ShunRelicModel 泛型**：继承 `ShunRelicModel<T>` 时 T 必须填自身类，否则图片路径生成失败。
 8. **非无色卡牌需传 color 参数**：`ShunCard.PortraitPath<T>("ironclad")`，不加参数默认 "colorless"。
-9. **CI 依赖 deps release**：`deps/` 目录下载自 GitHub Release，版本号在 `.github/workflows/` 中。如果本地缺 deps 文件，build 会失败。
+9. **引用 dll 的真实变量是 `Sts2DataDir` 不是 `deps/`**：四个 csproj 都写 `<Reference>` 指向 `$(Sts2DataDir)/sts2.dll`（+ `0Harmony.dll`），并由 `CheckDependencyPaths` 硬失败，报错原文 ` Slay the Spire 2 data not found at path '<...>'`。`Sts2PathDiscovery.props` 默认把 `Sts2DataDir` 拼成 `<Sts2Path>/data_sts2_{平台}`，所以装了游戏就能直接 build；没装游戏就自己放两个 dll 到某目录再 `-p:Sts2DataDir=<目录>`（CI 就是这么干的，见 `ci.yml` 的 `deps/`）。props 注释提到的 `local.props` **没有任何地方 import**，要长期固定路径就建仓库根的 `Directory.Build.props`（已被 `.gitignore` 第 10 行忽略）。CI 的 `DEPS_VERSION`（当前 `0.107.1`）取自 release，改游戏版本要同步 release 里上传的 dll。
 10. **本地化键和图片目录名都从类名推导**（`ShunModHelper.cs:18-51` 的 PascalCase→snake_case 转换）：重命名内容类会同时打断 `cards.json` / `relics.json` 的键和图片目录，必须一起改。
 11. **休息处自定义描述键只存在于 C# 代码里**：`rest_site_ui.json` 里没有 `shunmod_enchant_custom_desc`，它由 `EnchantRestSiteOption.RegisterLocalization()` 以**中文字面量**注入。新增同类键时把 zhs / eng 两份 JSON 都补上，别只靠代码兜底。
 12. **版本号自动 bump 的钩子默认不生效**：需要每个克隆手动 `git config core.hooksPath .githooks`；而且 `.githooks/pre-commit` 是 Python 脚本（shebang `#!/usr/bin/env python3`），Windows 上若 `python3` 只有 Microsoft Store 的执行别名，钩子会直接失败并让 `git commit` 中止。改完模块内容要自己核对四个模块 JSON 的版本有没有动。
