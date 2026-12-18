@@ -370,7 +370,7 @@ git config core.hooksPath .githooks
 两个坑（实测）：
 
 - 这是**每个克隆各自手动**开的配置，别人没开就不会 bump，所以四个模块的 JSON 版本可能悄悄不动（当前：Core `v0.0.32` / Shun `v0.0.132` / Tweaks `v0.0.111` / Compat `v0.0.71`，值本身带 `v` 前缀）。改完内容自己核对一眼。
-- 钩子是 Python 脚本（`#!/usr/bin/env python3`）。Windows 上如果 `python3` 只有 Microsoft Store 的执行别名，`git commit` 会被它直接打断（报 `env: failed to run command '.githooks/pre-commit': Permission denied`）。要么装真 Python 并保证 `python3` 可执行，要么别启用这个钩子。
+- 钩子是 Python 脚本（`#!/usr/bin/env python3`）。本机实测：`python3` 解析不到（PATH 里那个 `WindowsApps/python3.exe` 是 Microsoft Store 的执行别名，跑它 `exit=9009` 且无输出；只有 `python` 是真 3.12.10），于是 Git Bash（bash 5.3.20 / git 2.56.0.windows.4）不认这个 shebang、把钩子当 shell 脚本执行，直接报 `.githooks/pre-commit: line 20: syntax error near unexpected token '('` 并以退出码 2 中止 `git commit`。要么保证 `python3` 真能用，要么别启用这个钩子。
 
 ---
 
