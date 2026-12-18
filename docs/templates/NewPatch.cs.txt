@@ -1,56 +1,47 @@
-// ─── 模板：Harmony Patch 补丁 ───────────────────────────────────────────
-// 用法：复制此文件，替换目标类和方法，填充逻辑。
+// ─── 模板：新 Harmony Patch ───────────────────────────
+// 用法：复制此文件，替换类名和目标方法。
 // 检查清单（提交前逐项过）：
-//   [ ] [HarmonyPatch] 标记正确
-//   [ ] 补丁方法命名：Prefix / Postfix / Transpiler
-//   [ ] 命名空间：ShunMod.{模块}.Patches.{子目录}
-//   [ ] 反射调用补丁：实现 TargetMethod() 返回 MethodInfo
-//   [ ] 类名格式：{功能}Patch
+//   [ ] 放在 ShunMod.Tweaks/Patches/{子目录}/ 下
+//       现有子目录：Combat / Cards / RestSite / Overflow / PowersPersist / UI
+//       （Compat 模块的在 ShunMod.Compat/Patches/{Hextech,Shadowverse,MoreEnchantments,Compatibility}/）
+//   [ ] 类名一般叫 {功能}Patch；已有例外（InfiniteUpgrade.cs / ShowTotalDamage.cs），
+//       新文件优先带 Patch 后缀，别为了对齐去重命名旧文件
+//   [ ] 命名空间与目录一致（带子目录，见下方示例）
+//   [ ] Patch 目标是游戏方法还是自定义类型？确认目标名拼写正确
+//   [ ] ModEntry 调了 harmony.PatchAll() 则自动发现，无需手动 Patch
+//   [ ] 不硬引用游戏内部类型时用 CreatureReflection（ShunMod.Core/Core/Helpers/CreatureReflection.cs）
 //   [ ] git commit + push
 
-using System.Diagnostics.CodeAnalysis;
+using System.Reflection;                      // 注释示例里的 MethodInfo 要用
 using HarmonyLib;
-using MegaCrit.Sts2.Core.Logging;
+using MegaCrit.Sts2.Core.*;
+using ShunMod.Core.Helpers;                   // Log
+using ShunMod.Tweaks.Config;                  // 需要开关时：PowersPersistConfig / ConfigBlock / MutableConfigBlock
 
-namespace ShunMod.Tweaks.Patches; // 或 ShunMod.Shun.Patches / ShunMod.Compat.Patches
-
-// ReSharper disable UnusedType.Global — Harmony 反射调用
-// ReSharper disable UnusedMember.Local — Harmony 反射调用
-// ReSharper disable InconsistentNaming — Harmony __instance/__result/__state 约定
+namespace ShunMod.Tweaks.Patches.Combat;      // 命名空间 = 目录，带子目录段
 
 /// <summary>
-///     {功能描述} — {一句话说明补丁做了什么}。
+///     {补丁描述}。
 /// </summary>
-[HarmonyPatch(typeof(TargetType), nameof(TargetType.MethodName))] // 或 [HarmonyPatch] + TargetMethod()
-[SuppressMessage("ReSharper", "UnusedType.Global")]
-[SuppressMessage("ReSharper", "UnusedMember.Local")]
-internal static class YourFeaturePatch
+[HarmonyPatch(typeof(TargetClass), nameof(TargetClass.TargetMethod))]
+public class {PatchName}Patch
 {
-    // ── 方案 A：直接引用（已知目标类型） ──
-    // [HarmonyPrefix] — 在原始方法之前执行，return false 跳过原始方法
-    // [HarmonyPostfix] — 在原始方法之后执行
-    // [HarmonyTranspiler] — 修改 IL 指令
+    // ── Prefix：返回 false 跳过原方法 ──
+    // [HarmonyPrefix]
+    // static bool Prefix(Creature __instance, ref int __result) {
+    //     if (someCondition) { __result = 0; return false; }
+    //     return true;
+    // }
 
-    [HarmonyPostfix]
-    private static void Postfix(TargetType __instance)
-    {
-        // __instance — 原始方法的 this 实例
-        // __result — 原始方法的返回值（ref 或 out 参数需用 ref/out 修饰）
-        // __state — Prefix 和 Postfix 之间的状态传递，配合 __state 参数
-    }
+    // ── Postfix：修改返回值 ──
+    // [HarmonyPostfix]
+    // static void Postfix(Creature __instance, ref int __result) {
+    //     __result += 10;
+    // }
 
-    // ── 方案 B：反射调用（未知目标类型，如 Compat 模块） ──
-    /*
-    private static MethodInfo? TargetMethod()
-    {
-        return AccessTools.Method(typeof(TargetType), "MethodName");
-    }
-
-    private static bool Prefix(object __instance, ref Task __result)
-    {
-        // 反射方式：参数类型用 object
-        // 用 CreatureReflection 等工具类访问私有成员
-        return true; // true 继续执行原始方法，false 跳过
-    }
-    */
+    // ── 延迟加载兜底（目标 DLL 可能未加载，用反射查类型）──
+    // static MethodInfo? FindMethod(string ns, string typeName, string methodName) {
+    //     if (Type.GetType($"{ns}.{typeName}") is not { } t) return null;
+    //     return AccessTools.Method(t, methodName);
+    // }
 }

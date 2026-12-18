@@ -1,65 +1,63 @@
-// ─── 模板：新卡牌 ───────────────────────────────────────────────────────
-// 用法：复制此文件，替换类名 ShunModYourCardName，填充逻辑。
+// ─── 模板：新卡牌 ─────────────────────────────────────
+// 用法：复制此文件，替换类名，填充逻辑。
 // 检查清单（提交前逐项过）：
-//   [ ] 类名格式：ShunMod{功能描述}
-//   [ ] [CardPool(typeof(池类型))] — 可选：ColorlessCardPool / IroncladCardPool / SilentCardPool 等
-//   [ ] 命名空间：ShunMod.Shun.Cards
-//   [ ] 本地化键：SHUN_MOD_{大写下划线名}.title / .description
-//   [ ] 本地化文件：ShunMod.Shun/assets/localization/eng+zhs/cards.json
-//   [ ] 图片资源：ShunMod.Shun/assets/images/<card_portrait_name>.png
-//   [ ] 非无色卡牌：ShunCard.PortraitPath<T>() 传 color 参数
+//   [ ] 放在 ShunMod.Shun/Cards/ 下
+//   [ ] 文件名 = 类名 = ShunMod{PascalCase}.cs
+//   [ ] 继承 ShunCard<T>（T = 自身类）
+//   [ ] 构造函数参数用 TargetType.Self 等游戏实际枚举（成员名以 sts2.dll 为准；
+//       仓库现有两张卡都用 TargetType.Self，见 ShunModStokeModified.cs:23）
+//   [ ] [CardPool] 池类名以 sts2.dll 为准（仓库现用 ColorlessCardPool）
+//   [ ] 图片放 ShunMod.Shun/assets/images/cards/<颜色小写>/<卡名 snake_case>.png
+//       例：images/cards/shunCards/colorless/shun_mod_stoke_modified.png
+//   [ ] 立绘自动匹配：ShunCard.IconPath => CardModel.Id.ToString().ToLower() + ".png"
+//   [ ] 本地化键：ShunMod.Core.L10n.CardTitle.CardDescription("SHUN_MOD_XXX")
+//       文本写进 assets/localization/zhs/cards.json 与 eng/cards.json（两张卡都补）
+//   [ ] 在 ContentRegistry 自动扫描 [CardPool]，无需手动注册
 //   [ ] git commit + push
 
-using System.Diagnostics.CodeAnalysis;
+using Godot;                                  // 仅在需要 Texture 等资源时保留
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
-using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
-using MegaCrit.Sts2.Core.Models.CardPools;
-using MegaCrit.Sts2.Core.Nodes.CommonUi;
-using ShunMod.Core.Core.Registry;
-using ShunMod.Core.Base;
+using ShunMod.Core.Core.Base;                 // ShunCard<T> 在这里（不是 ShunMod.Core.Base）
+using ShunMod.Shun.Cards;
 
 namespace ShunMod.Shun.Cards;
 
 /// <summary>
-///     {功能描述} — {一句话说明效果}。
-///     {费用}费→{升级后费用}费（升级后），{类型}，{稀有度}，{颜色}。
+///     {功能描述} — {一句话说明}。
 /// </summary>
-[CardPool(typeof(ColorlessCardPool))]
-[SuppressMessage("ReSharper", "UnusedType.Global")]
-public class ShunModYourCardName() : CardModel(
-    energyCost: 2,                    // 费用
-    cardType: CardType.Skill,         // CardType.Skill / Attack / Power
-    cardRarity: CardRarity.Rare,      // CardRarity.Rare / Uncommon / Common
-    targetType: TargetType.Self       // TargetType.Self / SingleEnemy / AllEnemy / None
-)
+[CardPool<ColorlessCardPool>]
+public class ShunMod{CardName} : ShunCard<ShunMod{CardName}>
 {
-    public override string PortraitPath => ShunCard.PortraitPath<ShunModYourCardName>();
-    // 非无色卡牌传 color 参数：ShunCard.PortraitPath<ShunModYourCardName>("ironclad");
+    public ShunMod{CardName}() : base(
+        0,                      // energyCost
+        CardType.Skill,         // CardType.Skill / Attack / Power / Strike / Defense
+        CardRarity.Common,      // CardRarity.Common / Uncommon / Rare
+        TargetType.Self         // 成员名以 sts2.dll 为准，仓库内只用过 Self
+    ) { }
 
-    protected override Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
+    // 数值随运行时状态变化时，覆写这些（静态数值不 override）：
+    // public override bool ShowsEnergyCost => false;
+    // public override LocalizedString GetFormattedEnergyCost() => ...;
+    // public override bool ShowUpgrades => false;
+
+    // 立绘走基类自动匹配（图片缺失时才覆写）：
+    // public override Texture? IconTexture => ShunModHelper.LoadImageOrNull("images/cards/shunCards/colorless/xxx.png");
+
+    protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        var owner = Owner;
-        if (owner.PlayerCombatState == null)
-            return Task.CompletedTask;
-
-        // ── 卡牌效果逻辑写这里 ──
-        // 常用 API：
-        //   CardCmd.Upgrade(card, CardPreviewStyle.None) — 升级卡牌
-        //   CreatureCmd.GainMaxHp(owner.Creature, amount) — 增加最大生命
-        //   CreatureCmd.ApplyPower(owner.Creature, power, stacks) — 施加力量/敏捷等
-        //   CardCmd.Draw(owner, count) — 抽牌
-        //   CardCmd.Exhaust(owner, card) — 消耗
-        //   CardCmd.CreateCardInHand(owner, card) — 在手牌中生成卡牌
-        //   DamageCmd.DealDamage(owner, target, damage, DamageType) — 造成伤害
-
-        return Task.CompletedTask;
-    }
-
-    protected override void OnUpgrade()
-    {
-        base.OnUpgrade();
-        // 升级效果，例如：EnergyCost.UpgradeBy(-1);
+        // ── 本仓实证过的写法（照抄前先看现有卡牌实现）──
+        // await CardCmd.Upgrade(card, CardPreviewStyle.None);              // StokeModified.cs:60
+        // await CardCmd.Exhaust(choiceContext, card);                      // StokeModified.cs:65
+        // await CardCmd.Enchant(enchantment.ToMutable(), card, stacks);    // EnchantRestSiteOption.cs:89
+        // await CreatureCmd.GainMaxHp(Owner.Creature, amount);             // BossTrophy.cs:32
+        // await PlayerCmd.GainEnergy(count, Owner);                        // StokeModified.cs:67
+        // var card = Owner.Creature.CombatState!.CreateCard(canonical, Owner); // EndlessLife.cs:107 生成卡
+        // var pool = CardFactory.FilterForCombat(ModelDb.AllCards)         // StokeModified.cs:70 取随机卡池
+        //     .Where(c => c.Type == CardType.Skill).ToArray();
+        //
+        // 未在本仓出现过的 API（CreatureCmd.ApplyPower / CardCmd.Draw /
+        // DamageCmd.DealDamage / GoldCmd.Add）不要照搬，需对着 sts2.dll 核实签名。
     }
 }

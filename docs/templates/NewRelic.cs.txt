@@ -1,58 +1,60 @@
-// ─── 模板：新遗物 ───────────────────────────────────────────────────────
+// ─── 模板：新遗物 ─────────────────────────────────────
 // 用法：复制此文件，替换类名，填充逻辑。
 // 检查清单（提交前逐项过）：
-//   [ ] 类名格式：ShunMod{功能描述}
-//   [ ] [RelicPool(typeof(池类型))] — SharedRelicPool / BossRelicPool / ShopRelicPool 等
-//   [ ] 继承 ShunRelicModel<自身类>
-//   [ ] 命名空间：ShunMod.Shun.Relics
-//   [ ] 本地化键：SHUN_MOD_{大写下划线名}.title / .description / .flavor
-//   [ ] 本地化文件：ShunMod.Shun/assets/localization/eng+zhs/relics.json
-//   [ ] 图片资源：ShunMod.Shun/assets/images/<relic_icon>.png
+//   [ ] 放在 ShunMod.Shun/Relics/ 下
+//   [ ] 文件名 = 类名 = ShunMod{PascalCase}.cs
+//   [ ] 继承 ShunRelicModel<T>（T = 自身类，写错图片路径生成不出来）
+//   [ ] 构造函数参数用 RelicType（仓库 4 个遗物全是 RelicType.Common）
+//   [ ] descKey 可省：不传时基类用 titleKey 当描述键（现有 4 个遗物都没传）
+//   [ ] [RelicPool] 池类名以 sts2.dll 为准（仓库现用 SharedRelicPool；
+//       BossRelicPool 之类没在本仓出现过，别照抄）
+//   [ ] 图片（同名 + _outline 两张）：
+//       res://images/relics/shunRelics/{slug_snake_case}/{slug_snake_case}.png
+//       res://images/relics/shunRelics/{slug_snake_case}/{slug_snake_case}_outline.png
+//       例：images/relics/shunRelics/shun_mod_boss_trophy/shun_mod_boss_trophy.png
+//   [ ] 描述自动匹配：基类按 TitleKey.ToLower() 找目录，需一致（slug 由标题键转小写）
+//   [ ] 文本写进 assets/localization/{zhs,eng}/relics.json 的
+//       SHUN_MOD_XXX.title / SHUN_MOD_XXX.description 两键
+//   [ ] 覆写 hooks：查 sts2.dll 上 RelicModel 的 virtual 方法，别从别的遗物抄不存在的签名
 //   [ ] git commit + push
 
+using System.Collections.Generic;             // 覆写 TryModifyRewards 时要用
 using MegaCrit.Sts2.Core.Commands;
-using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.Helpers;
-using MegaCrit.Sts2.Core.Models.RelicPools;
-using MegaCrit.Sts2.Core.Rewards;
-using MegaCrit.Sts2.Core.Rooms;
-using ShunMod.Core.Core.Registry;
-using ShunMod.Core.Base;
+using MegaCrit.Sts2.Core.Models;              // RelicType / RelicRarity / AbstractReward
+using ShunMod.Core.Core.Base;                 // ShunRelicModel<T> 在这里（不是 ShunMod.Core.Base）
 
-// ReSharper disable UnusedType.Global — 游戏框架反射使用
-// ReSharper disable UnusedType.Instantiation — 游戏框架反射实例化
 namespace ShunMod.Shun.Relics;
 
 /// <summary>
-///     {功能描述} — {一句话说明效果}。
+///     {功能描述} — {一句话说明}。
 /// </summary>
-[RelicPool(typeof(SharedRelicPool))]
-public sealed class ShunModYourRelicName : ShunRelicModel<ShunModYourRelicName>
+[RelicPool<SharedRelicPool>]
+public class ShunMod{RelicName} : ShunRelicModel<ShunMod{RelicName}>
 {
-    public override RelicRarity Rarity => RelicRarity.Rare;
-    // RelicRarity.Rare / Uncommon / Common / Special / Boss / Starter
+    public ShunMod{RelicName}() : base(
+        "SHUN_MOD_RELIC_NAME",    // 标题键（大写蛇形），同时是默认描述键
+        RelicType.Common,         // 仓库内 4 件遗物都是 Common（RelicType 成员以 sts2.dll 为准）
+        true                      // canUpload
+    ) { }
 
-    // 常用覆写方法：
-    //   override Task AfterPlayerTurnStart(PlayerChoiceContext, Player) — 回合开始
-    //   override Task AfterPlayerTurnEnd(PlayerChoiceContext, Player) — 回合结束
-    //   override bool TryModifyRewards(Player, List<Reward>, AbstractRoom?) — 战利品修改
-    //   override bool TryModifyRewardsPostCombat(Player, List<Reward>) — 战后战利品
+    // ── 图标 ──
+    // 自动匹配已生效，通常不用覆写。需精确指定时用 Core.Base 的三个 helper：
+    //   ShunRelic.PackedIconPath<T>()        普通图标
+    //   ShunRelic.PackedIconOutlinePath<T>() 轮廓图
+    //   ShunRelic.BigIconPath<T>()           大图标
+    // 仅当自动路径不对时才覆写，别用 ShunRelic.IconPath<T>()（该方法不存在）：
+    // public override Texture? IconTexture =>
+    //     ShunModHelper.LoadImageOrNull(ShunRelic.PackedIconPath<ShunMod{RelicName}>());
+    // public override Texture? IconOutlineTexture =>
+    //     ShunModHelper.LoadImageOrNull(ShunRelic.PackedIconOutlinePath<ShunMod{RelicName}>());
 
-    public override bool TryModifyRewards(Player player, List<Reward> rewards, AbstractRoom? room)
-    {
-        if (player != Owner || room is not { RoomType: RoomType.Boss })
-            return false;
-
-        Flash();
-
-        // ── 遗物效果逻辑写这里 ──
-        // Flash() — 遗物闪烁动画
-        // CreatureCmd.GainMaxHp(Owner.Creature, amount) — 增加最大生命
-        // PotionFactory.CreateRandomPotionOutOfCombat(...) — 生成药水
-        // GoldCmd.Add(...) — 加金币
-        // CardCmd.CreateCardReward(...) — 卡牌奖励
-
-        return false; // 返回 false 表示不阻止原有奖励
-    }
+    // ── 游戏 hooks（签名全部来自仓库实证）──
+    // protected override async void RewardRaised(PlayerChoiceContext ctx, AbstractReward reward) { }
+    //   ↑ 实际返回 Task，见 BossTrophy.cs:37
+    // protected override bool TryModifyRewards(
+    //     Player player, List<Reward> rewards, AbstractRoom? room) => base.TryModifyRewards(...);
+    //   ↑ 见 BossTrophy.cs:23（compat 里另提到奖励 hook 名 TryModifyCardRewardOptions，未在本仓使用）
+    // protected override async void AfterPlayerTurnStart(PlayerChoiceContext ctx) { }
+    //   ↑ 见 BountifulFrond.cs:23
 }

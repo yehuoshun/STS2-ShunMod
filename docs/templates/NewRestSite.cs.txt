@@ -1,12 +1,16 @@
 // ─── 模板：休息处选项 ───────────────────────────────────────────────────
 // 用法：复制此文件，替换类名，填充逻辑。
 // 检查清单（提交前逐项过）：
-//   [ ] 类名格式：{功能}RestSiteOption
+//   [ ] 类名格式：ShunMod{功能}RestSiteOption（参照实现 EnchantRestSiteOption 未带前缀，新文件建议带）
 //   [ ] 继承 RestSiteOption
 //   [ ] 命名空间：ShunMod.Shun.RestSite
 //   [ ] OptionId 唯一（不与其他选项冲突）
-//   [ ] 注册本地化：在 RegisterLocalization() 中注入条目
-//   [ ] 注册 Patch：在 ShunMod.Shun.Patches 下新建 Patch 类，Postfix RestSiteOption.Generate
+//   [ ] 注册本地化：在 RegisterLocalization() 中注入条目，且由 NMainMenu._Ready 的
+//         Harmony Postfix 调用（LocManager 就绪前调不到），带 _registered 幂等标志
+//   [ ] 自定义描述键同时写进 assets/localization/{zhs,eng}/rest_site_ui.json，
+//         别只靠代码兜底（RegisterLocalization 注入的是中文字面量，eng 环境会显示中文）
+//   [ ] 注册 Patch：与选项类同目录新建 Patch 类（参照 ShunMod.Shun/RestSite/EnchantRestSitePatch.cs），
+//         Postfix RestSiteOption.Generate。旧口径「放 ShunMod.Shun.Patches」已废：该目录不存在
 //   [ ] 本地化文件：ShunMod.Shun/assets/localization/eng+zhs/rest_site_ui.json
 //   [ ] git commit + push
 
@@ -26,6 +30,8 @@ public class YourFeatureRestSiteOption(Player owner) : RestSiteOption(owner)
 {
     internal const string CustomDescKey = "shunmod_your_feature_custom_desc";
 
+    // 新选项用唯一键；若想改造原版选项（不改列表而是改行为），可以复用原版键，
+    // 先例：ShunModLiftRestSiteOption 的 OptionId => "LIFT"（ShunModInfiniteGirya.cs:76 起）
     public override string OptionId => "YOUR_FEATURE";
 
     public override LocString Description
