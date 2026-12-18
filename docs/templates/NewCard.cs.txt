@@ -1,63 +1,69 @@
 // ─── 模板：新卡牌 ─────────────────────────────────────
 // 用法：复制此文件，替换类名，填充逻辑。
+// 参照实现：ShunMod.Shun/Cards/ShunModStokeModified.cs（含选牌、升级、消耗全套写法）
 // 检查清单（提交前逐项过）：
-//   [ ] 放在 ShunMod.Shun/Cards/ 下
-//   [ ] 文件名 = 类名 = ShunMod{PascalCase}.cs
-//   [ ] 继承 ShunCard<T>（T = 自身类）
-//   [ ] 构造函数参数用 TargetType.Self 等游戏实际枚举（成员名以 sts2.dll 为准；
-//       仓库现有两张卡都用 TargetType.Self，见 ShunModStokeModified.cs:23）
-//   [ ] [CardPool] 池类名以 sts2.dll 为准（仓库现用 ColorlessCardPool）
-//   [ ] 图片放 ShunMod.Shun/assets/images/cards/<颜色小写>/<卡名 snake_case>.png
-//       例：images/cards/shunCards/colorless/shun_mod_stoke_modified.png
-//   [ ] 立绘自动匹配：ShunCard.IconPath => CardModel.Id.ToString().ToLower() + ".png"
-//   [ ] 本地化键：ShunMod.Core.L10n.CardTitle.CardDescription("SHUN_MOD_XXX")
-//       文本写进 assets/localization/zhs/cards.json 与 eng/cards.json（两张卡都补）
-//   [ ] 在 ContentRegistry 自动扫描 [CardPool]，无需手动注册
+//   [ ] 放在 ShunMod.Shun/Cards/ 下，文件名 = 类名 = ShunMod{PascalCase}.cs
+//   [ ] 直接继承 CardModel（ShunCard 只是静态路径工具类，不是基类）
+//   [ ] [CardPool(typeof(...))] 用 typeof 形式，不是泛型；池类名以 sts2.dll 为准
+//       （本仓两张卡都是 ColorlessCardPool）
+//   [ ] 立绘：res://images/cards/shunCards/<颜色小写>/{类名snake}.png
+//       例：类 ShunModStokeModified → images/cards/shunCards/colorless/shun_mod_stoke_modified.png
+//       （拼装见 ShunModHelper.cs:34，取的是类型名；非无色卡传 color 参数）
+//   [ ] 本地化键由类名推导，写进 assets/localization/{zhs,eng}/cards.json 两键：
+//       SHUN_MOD_XXX.title / SHUN_MOD_XXX.description
+//   [ ] ContentRegistry 自动扫描 [CardPool]，不需要手动注册；一个类只标一种 Pool
 //   [ ] git commit + push
 
-using Godot;                                  // 仅在需要 Texture 等资源时保留
+using System.Diagnostics.CodeAnalysis;        // SuppressMessage（防 Rider 报未使用）
 using MegaCrit.Sts2.Core.Commands;
 using MegaCrit.Sts2.Core.Entities.Cards;
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
 using MegaCrit.Sts2.Core.Models;
-using ShunMod.Core.Core.Base;                 // ShunCard<T> 在这里（不是 ShunMod.Core.Base）
-using ShunMod.Shun.Cards;
+using MegaCrit.Sts2.Core.Models.CardPools;    // ColorlessCardPool 等
+using ShunMod.Core.Core.Base;                 // ShunCard（静态路径工具，不是基类）
+using ShunMod.Core.Core.Registry;             // CardPoolAttribute
 
 namespace ShunMod.Shun.Cards;
 
 /// <summary>
-///     {功能描述} — {一句话说明}。
+///     {中文名} — {一句话说明}。
 /// </summary>
-[CardPool<ColorlessCardPool>]
-public class ShunMod{CardName} : ShunCard<ShunMod{CardName}>
+[CardPool(typeof(ColorlessCardPool))]
+[SuppressMessage("ReSharper", "UnusedType.Global")]
+public class ShunMod{CardName} : CardModel(
+    1,                      // energyCost
+    CardType.Skill,         // CardType.Skill / Attack / Power / Strike / Defense
+    CardRarity.Rare,        // CardRarity.Common / Uncommon / Rare
+    TargetType.Self         // 本仓只用过 Self；其余成员名需对着 sts2.dll 核实
+)
 {
-    public ShunMod{CardName}() : base(
-        0,                      // energyCost
-        CardType.Skill,         // CardType.Skill / Attack / Power / Strike / Defense
-        CardRarity.Common,      // CardRarity.Common / Uncommon / Rare
-        TargetType.Self         // 成员名以 sts2.dll 为准，仓库内只用过 Self
-    ) { }
+    public override string PortraitPath => ShunCard.PortraitPath<ShunMod{CardName}>();
+    // 非无色卡：ShunCard.PortraitPath<ShunMod{CardName}>("ironclad")
 
-    // 数值随运行时状态变化时，覆写这些（静态数值不 override）：
+    // 数值随运行时状态变化时才覆写这些：
     // public override bool ShowsEnergyCost => false;
     // public override LocalizedString GetFormattedEnergyCost() => ...;
     // public override bool ShowUpgrades => false;
 
-    // 立绘走基类自动匹配（图片缺失时才覆写）：
-    // public override Texture? IconTexture => ShunModHelper.LoadImageOrNull("images/cards/shunCards/colorless/xxx.png");
-
     protected override async Task OnPlay(PlayerChoiceContext choiceContext, CardPlay cardPlay)
     {
-        // ── 本仓实证过的写法（照抄前先看现有卡牌实现）──
-        // await CardCmd.Upgrade(card, CardPreviewStyle.None);              // StokeModified.cs:60
-        // await CardCmd.Exhaust(choiceContext, card);                      // StokeModified.cs:65
-        // await CardCmd.Enchant(enchantment.ToMutable(), card, stacks);    // EnchantRestSiteOption.cs:89
-        // await CreatureCmd.GainMaxHp(Owner.Creature, amount);             // BossTrophy.cs:32
-        // await PlayerCmd.GainEnergy(count, Owner);                        // StokeModified.cs:67
-        // var card = Owner.Creature.CombatState!.CreateCard(canonical, Owner); // EndlessLife.cs:107 生成卡
-        // var pool = CardFactory.FilterForCombat(ModelDb.AllCards)         // StokeModified.cs:70 取随机卡池
+        var owner = Owner;
+        // 起手动画（真实写法）：
+        // await CreatureCmd.TriggerAnim(owner.Creature, "Cast", owner.Character.CastAnimDelay);
+
+        // ── 本仓实证过的 API（行号 = 可参考的现有实现）──
+        // var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, 0, int.MaxValue)
+        //     { Cancelable = true };                                  // StokeModified.cs:33 选牌参数
+        // await CardCmd.Upgrade(card, CardPreviewStyle.None);         // StokeModified.cs:60
+        // await CardCmd.Exhaust(choiceContext, card);                 // StokeModified.cs:65
+        // await CardCmd.Enchant(enchantment.ToMutable(), card, n);    // EnchantRestSiteOption.cs:89
+        // await PlayerCmd.GainEnergy(count, owner);                   // StokeModified.cs:67
+        // var newCard = owner.Creature.CombatState!.CreateCard(canonical, owner);
+        //                                                             // EndlessLife.cs:107 生成卡
+        // var pool = CardFactory.FilterForCombat(ModelDb.AllCards)    // StokeModified.cs:70 随机池
         //     .Where(c => c.Type == CardType.Skill).ToArray();
         //
-        // 未在本仓出现过的 API（CreatureCmd.ApplyPower / CardCmd.Draw /
-        // DamageCmd.DealDamage / GoldCmd.Add）不要照搬，需对着 sts2.dll 核实签名。
+        // 本仓没有出现过的 API（CardCmd.Draw / DamageCmd.DealDamage / GoldCmd.Add /
+        // CreatureCmd.ApplyPower）不要照抄签名，先对着 sts2.dll 核实。
     }
 }

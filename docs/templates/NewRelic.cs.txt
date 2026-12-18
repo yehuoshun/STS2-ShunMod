@@ -1,60 +1,73 @@
 // ─── 模板：新遗物 ─────────────────────────────────────
 // 用法：复制此文件，替换类名，填充逻辑。
+// 参照实现：ShunMod.Shun/Relics/ShunModBossTrophy.cs（奖励改写）、
+//           ShunMod.Shun/Relics/ShunModBountifulFrond.cs（回合开始 + 异步）
 // 检查清单（提交前逐项过）：
-//   [ ] 放在 ShunMod.Shun/Relics/ 下
-//   [ ] 文件名 = 类名 = ShunMod{PascalCase}.cs
-//   [ ] 继承 ShunRelicModel<T>（T = 自身类，写错图片路径生成不出来）
-//   [ ] 构造函数参数用 RelicType（仓库 4 个遗物全是 RelicType.Common）
-//   [ ] descKey 可省：不传时基类用 titleKey 当描述键（现有 4 个遗物都没传）
-//   [ ] [RelicPool] 池类名以 sts2.dll 为准（仓库现用 SharedRelicPool；
-//       BossRelicPool 之类没在本仓出现过，别照抄）
-//   [ ] 图片（同名 + _outline 两张）：
-//       res://images/relics/shunRelics/{slug_snake_case}/{slug_snake_case}.png
-//       res://images/relics/shunRelics/{slug_snake_case}/{slug_snake_case}_outline.png
-//       例：images/relics/shunRelics/shun_mod_boss_trophy/shun_mod_boss_trophy.png
-//   [ ] 描述自动匹配：基类按 TitleKey.ToLower() 找目录，需一致（slug 由标题键转小写）
-//   [ ] 文本写进 assets/localization/{zhs,eng}/relics.json 的
-//       SHUN_MOD_XXX.title / SHUN_MOD_XXX.description 两键
-//   [ ] 覆写 hooks：查 sts2.dll 上 RelicModel 的 virtual 方法，别从别的遗物抄不存在的签名
+//   [ ] 放在 ShunMod.Shun/Relics/ 下，文件名 = 类名 = ShunMod{PascalCase}.cs
+//   [ ] 继承 ShunRelicModel<T>（T = 自身类），写错图片路径生成不出来
+//   [ ] sealed class（本仓 4 件遗物都是 sealed）
+//   [ ] [RelicPool(typeof(...))] 用 typeof 形式，不是泛型；
+//       池类名以 sts2.dll 为准（本仓 4 件都是 SharedRelicPool）
+//   [ ] 稀有度靠属性：public override RelicRarity Rarity => RelicRarity.Rare;
+//       （遗物没有构造函数，不传标题键）
+//   [ ] 图标两张，按**类名**转 snake_case：
+//       res://images/relics/shunRelics/{类名snake}/{类名snake}.png
+//       res://images/relics/shunRelics/{类名snake}/{类名snake}_outline.png
+//       例：类 ShunModBossTrophy → images/relics/shunRelics/shun_mod_boss_trophy/shun_mod_boss_trophy.png
+//       （拼装见 ShunModHelper.cs:40-51，取的是类型名不是标题键）
+//   [ ] 文本写进 assets/localization/{zhs,eng}/relics.json 两键：
+//       SHUN_MOD_XXX.title / SHUN_MOD_XXX.description（键由类名推导，大写蛇形）
+//   [ ] ContentRegistry 自动扫描 [RelicPool]，不需要手动注册；一个类只标一种 Pool
 //   [ ] git commit + push
 
-using System.Collections.Generic;             // 覆写 TryModifyRewards 时要用
+using System.Collections.Generic;
 using MegaCrit.Sts2.Core.Commands;
+using MegaCrit.Sts2.Core.Entities.Players;
 using MegaCrit.Sts2.Core.Entities.Relics;
-using MegaCrit.Sts2.Core.Models;              // RelicType / RelicRarity / AbstractReward
-using ShunMod.Core.Core.Base;                 // ShunRelicModel<T> 在这里（不是 ShunMod.Core.Base）
+using MegaCrit.Sts2.Core.GameActions.Multiplayer;
+using MegaCrit.Sts2.Core.Models.RelicPools;   // SharedRelicPool 等
+using MegaCrit.Sts2.Core.Rewards;             // Reward
+using MegaCrit.Sts2.Core.Rooms;               // AbstractRoom / RoomType
+using ShunMod.Core.Core.Base;                 // ShunRelicModel<T>（不是 ShunMod.Core.Base）
+using ShunMod.Core.Core.Registry;             // RelicPoolAttribute
 
+// ReSharper disable UnusedType.Global — 游戏框架反射使用
+// ReSharper disable UnusedType.Instantiation — 游戏框架反射实例化
 namespace ShunMod.Shun.Relics;
 
 /// <summary>
-///     {功能描述} — {一句话说明}。
+///     {中文名} — {一句话说明}。
 /// </summary>
-[RelicPool<SharedRelicPool>]
-public class ShunMod{RelicName} : ShunRelicModel<ShunMod{RelicName}>
+[RelicPool(typeof(SharedRelicPool))]
+public sealed class ShunMod{RelicName} : ShunRelicModel<ShunMod{RelicName}>
 {
-    public ShunMod{RelicName}() : base(
-        "SHUN_MOD_RELIC_NAME",    // 标题键（大写蛇形），同时是默认描述键
-        RelicType.Common,         // 仓库内 4 件遗物都是 Common（RelicType 成员以 sts2.dll 为准）
-        true                      // canUpload
-    ) { }
+    public override RelicRarity Rarity => RelicRarity.Rare;
 
-    // ── 图标 ──
-    // 自动匹配已生效，通常不用覆写。需精确指定时用 Core.Base 的三个 helper：
-    //   ShunRelic.PackedIconPath<T>()        普通图标
-    //   ShunRelic.PackedIconOutlinePath<T>() 轮廓图
-    //   ShunRelic.BigIconPath<T>()           大图标
-    // 仅当自动路径不对时才覆写，别用 ShunRelic.IconPath<T>()（该方法不存在）：
-    // public override Texture? IconTexture =>
-    //     ShunModHelper.LoadImageOrNull(ShunRelic.PackedIconPath<ShunMod{RelicName}>());
-    // public override Texture? IconOutlineTexture =>
-    //     ShunModHelper.LoadImageOrNull(ShunRelic.PackedIconOutlinePath<ShunMod{RelicName}>());
+    // 图标路径基类已代劳（ShunRelic.cs:33-35 覆写了
+    //   PackedIconPath / PackedIconOutlinePath / BigIconPath），一般什么都不用写。
+    // 路径不对时才手动覆写，helper 在 ShunMod.Core.Core.Base：
+    //   ShunRelic.PackedIconPath<ShunMod{RelicName}>()        普通图标
+    //   ShunRelic.PackedIconOutlinePath<ShunMod{RelicName}>() 轮廓图
+    //   ShunRelic.BigIconPath<ShunMod{RelicName}>()           大图标
+    // 本仓没有 ShunRelic.IconPath<T>() 这个成员，别写。
 
-    // ── 游戏 hooks（签名全部来自仓库实证）──
-    // protected override async void RewardRaised(PlayerChoiceContext ctx, AbstractReward reward) { }
-    //   ↑ 实际返回 Task，见 BossTrophy.cs:37
-    // protected override bool TryModifyRewards(
-    //     Player player, List<Reward> rewards, AbstractRoom? room) => base.TryModifyRewards(...);
-    //   ↑ 见 BossTrophy.cs:23（compat 里另提到奖励 hook 名 TryModifyCardRewardOptions，未在本仓使用）
-    // protected override async void AfterPlayerTurnStart(PlayerChoiceContext ctx) { }
-    //   ↑ 见 BountifulFrond.cs:23
+    // ── 游戏 hooks（以下三条签名全部来自仓库实证）──
+    // 回合开始：BountifulFrond.cs:23
+    // public override async Task AfterPlayerTurnStart(PlayerChoiceContext choiceContext, Player player)
+    // {
+    //     Flash();                                   // 触发遗物闪光（本仓每条 hook 都调）
+    //     await CreatureCmd.GainMaxHp(Owner.Creature, amount);   // EndlessLife.cs / BossTrophy.cs:32
+    // }
+
+    // 结算奖励：BossTrophy.cs:23（返回 true 表示已改过列表）
+    // public override bool TryModifyRewards(Player player, List<Reward> rewards, AbstractRoom? room)
+    // {
+    //     if (player != Owner || room is not { RoomType: RoomType.Boss }) return false;
+    //     Flash();
+    //     TaskHelper.RunSafely(...);                 // 同步 hook 里发异步任务，见 BossTrophy.cs:32
+    //     return false;
+    // }
+    //
+    // 本仓没用过的 hook 名（RewardRaised / AfterPlayerTurnEnd /
+    // TryModifyRewardsPostCombat）不要照抄，先对着 sts2.dll 核实是否存在。
 }

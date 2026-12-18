@@ -10,7 +10,9 @@
 //   [ ] 自定义描述键同时写进 assets/localization/{zhs,eng}/rest_site_ui.json，
 //         别只靠代码兜底（RegisterLocalization 注入的是中文字面量，eng 环境会显示中文）
 //   [ ] 注册 Patch：与选项类同目录新建 Patch 类（参照 ShunMod.Shun/RestSite/EnchantRestSitePatch.cs），
-//         Postfix RestSiteOption.Generate。旧口径「放 ShunMod.Shun.Patches」已废：该目录不存在
+//         Postfix RestSiteOption.Generate
+//   [ ] 本地化注入 Patch：挂 NMainMenu._Ready，见 ShunMod.Shun/Patches/EnchantLocalizationPatch.cs
+//         （该目录确实存在，RestSite 相关的布局 Patch 则在 RestSiteOptionsPatch.cs）
 //   [ ] 本地化文件：ShunMod.Shun/assets/localization/eng+zhs/rest_site_ui.json
 //   [ ] git commit + push
 
@@ -67,3 +69,26 @@ public class YourFeatureRestSiteOption(Player owner) : RestSiteOption(owner)
         return true;
     }
 }
+
+// ── 配套的注入 Patch（与选项类同目录，照搬 EnchantRestSitePatch.cs 的形态）──
+// using System.Diagnostics.CodeAnalysis;
+// using HarmonyLib;
+// using MegaCrit.Sts2.Core.Entities.Players;
+// using MegaCrit.Sts2.Core.Entities.RestSite;
+//
+// namespace ShunMod.Shun.RestSite;
+//
+// [HarmonyPatch(typeof(RestSiteOption), nameof(RestSiteOption.Generate))]
+// [SuppressMessage("ReSharper", "UnusedType.Global")]
+// public static class YourFeatureRestSitePatch
+// {
+//     [SuppressMessage("ReSharper", "InconsistentNaming")]
+//     [SuppressMessage("ReSharper", "UnusedMember.Local")]
+//     private static void Postfix(Player player, ref List<RestSiteOption> __result)
+//     {
+//         __result.Add(new YourFeatureRestSiteOption(player));
+//     }
+// }
+//
+// 想让选项只在特定条件下出现（比如持有某遗物），参照 ShunModInfiniteGirya.cs:64-76 的
+// TryModifyRestSiteOptions 写法：它复用原版 "LIFT" 键改造「锻炼」，而不是往列表里加新项。
