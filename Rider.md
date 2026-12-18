@@ -6,17 +6,19 @@ _面向 AI 编程助手的 Rider 代码检查速查手册。_
 
 ## Harmony 命名约定抑制
 
-Harmony 的 `__instance` / `__result` / `__exception` 参数命名与 Rider 命名规则冲突，必须显式抑制：
+Harmony 的 `__instance` / `__result` / `__exception` 参数命名与 Rider 命名规则冲突，必须显式抑制。本仓两种写法都在用，按范围选：
 
 ```csharp
-[SuppressMessage("ReSharper", "InconsistentNaming")]
-private static void Postfix(NRelic instance, ref int __result) { }
+// 整文件多处需要 → 文件级注释 + 中文原因（本仓主流做法，18 个文件都是这个格式）
+// ReSharper disable UnusedType.Global — Harmony 反射调用
+// ReSharper disable UnusedMember.Local — Harmony 反射调用
+// ReSharper disable InconsistentNaming — Harmony __instance/__result/__state 约定
 ```
 
-或文件级注释（多个 Harmony 方法时用）：
-
 ```csharp
-// ReSharper disable InconsistentNaming
+// 只有单个方法需要 → 属性形式（Compat 模块偏多）
+[SuppressMessage("ReSharper", "InconsistentNaming")]
+private static void Postfix(object __instance, ref int __result) { }
 ```
 
 ## Rider 代码检查方式
@@ -33,10 +35,10 @@ private static void Postfix(NRelic instance, ref int __result) { }
 | Rider 警告 | 场景 | 抑制方式 |
 |------------|------|----------|
 | `InconsistentNaming` | Harmony `__instance`/`__result`/`__exception` 参数 | `[SuppressMessage("ReSharper", "InconsistentNaming")]` |
-| `RedundantAssignment` | Harmony `ref __result` 直接覆盖不读原值 | `[SuppressMessage("ReSharper", "RedundantAssignment")]` |
+| `RedundantAssignment` | Harmony `ref __result` 直接覆盖不读原值（如 `evolvePoints = 1`） | `[SuppressMessage("ReSharper", "RedundantAssignment")]` |
 | `UnusedMember.Local` | Harmony 反射调用的 Postfix/Prefix 方法 | `[SuppressMessage("ReSharper", "UnusedMember.Local")]` |
 | `UnusedType.Global` | Harmony 反射发现的 Patch 类 / ModEntry 类 | `[SuppressMessage("ReSharper", "UnusedType.Global")]` |
-| `RedundantAssignment` | 对 Harmony `ref` 参数赋值（如 `evolvePoints = 1`） | `[SuppressMessage("ReSharper", "RedundantAssignment")]` |
+| `UnusedType.Instantiation` | 只由游戏框架反射实例化的类（Power / Model） | `[SuppressMessage("ReSharper", "UnusedType.Instantiation")]` |
 
 ## Rider 代码检查体系
 
@@ -70,8 +72,8 @@ Error → Warning → Suggestion → Hint
 
 ### 配置方式（优先级从高到低）
 
-1. `.editorconfig` — 项目级，可入 Git
-2. `.sln.DotSettings` — 方案级，可入 Git 团队共享
+1. `.editorconfig` — 项目级，可入 Git（**本仓没有这个文件**）
+2. `.sln.DotSettings` — 方案级，可入 Git 团队共享（本仓实际用的就是 `STS2_ShunMod.sln.DotSettings`）
 3. Settings Layer 覆盖 — 当前层级覆盖下级
 
 ### 性能策略
@@ -81,41 +83,9 @@ Error → Warning → Suggestion → Hint
 
 ---
 
-## 我写代码必须遵守的 Rider 规则
+## 我写代码必须遵守的规则
 
-### Harmony 命名约定抑制
-
-Harmony 的 `__instance` / `__result` / `__exception` 参数命名与 Rider 命名规则冲突，必须显式抑制：
-
-```csharp
-[SuppressMessage("ReSharper", "InconsistentNaming")]
-private static void Postfix(NRelic instance, ref int __result) { }
-```
-
-或文件级注释（多个 Harmony 方法时用）：
-
-```csharp
-// ReSharper disable InconsistentNaming
-```
-
-### Rider 代码检查方式
-
-| 操作 | 路径 |
-|------|------|
-| 全量检查 | 右键项目 → **代码检查** → **检查代码** |
-| 快速扫描 | **分析** → **检查代码** → 选 C# 代码风格 + 冗余模式 |
-| 实时检查 | 编辑器右上角色条 → 展开 **问题** 工具窗口 |
-| 一键清理 | **分析** → **代码清理** → 选项目 → 配置规则 |
-
-### 常见 Rider 警告及对应 SuppressMessage
-
-| Rider 警告 | 场景 | 抑制方式 |
-|------------|------|----------|
-| `InconsistentNaming` | Harmony `__instance`/`__result`/`__exception` 参数 | `[SuppressMessage("ReSharper", "InconsistentNaming")]` |
-| `RedundantAssignment` | Harmony `ref __result` 直接覆盖不读原值 | `[SuppressMessage("ReSharper", "RedundantAssignment")]` |
-| `UnusedMember.Local` | Harmony 反射调用的 Postfix/Prefix 方法 | `[SuppressMessage("ReSharper", "UnusedMember.Local")]` |
-| `UnusedType.Global` | Harmony 反射发现的 Patch 类 / ModEntry 类 | `[SuppressMessage("ReSharper", "UnusedType.Global")]` |
-| `RedundantAssignment` | 对 Harmony `ref` 参数赋值（如 `evolvePoints = 1`） | `[SuppressMessage("ReSharper", "RedundantAssignment")]` |
+> 上面几节是「Rider 怎么查」，这一节是「本仓代码必须怎么写」。抑制写法与警告对照见前面两节，这里只列硬约束。
 
 ### 禁止的优化操作
 
