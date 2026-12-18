@@ -6,19 +6,20 @@ _面向 AI 编程助手的 Rider 代码检查速查手册。_
 
 ## Harmony 命名约定抑制
 
-Harmony 的 `__instance` / `__result` / `__exception` 参数命名与 Rider 命名规则冲突，必须显式抑制。本仓两种写法都在用，按范围选：
+Harmony 的 `__instance` / `__result` / `__exception` 参数命名与 Rider 命名规则冲突，必须显式抑制。本仓两种写法并存，**属性形式更常见**（62 个 `.cs` 文件里 39 个用 `[SuppressMessage]`，22 个用文件级注释，不少文件两者都用）：
 
 ```csharp
-// 整文件多处需要 → 文件级注释 + 中文原因（本仓主流做法，18 个文件都是这个格式）
-// ReSharper disable UnusedType.Global — Harmony 反射调用
-// ReSharper disable UnusedMember.Local — Harmony 反射调用
-// ReSharper disable InconsistentNaming — Harmony __instance/__result/__state 约定
+// 贴在被检出的类 / 方法上（本仓主流，四个模块都这么写）
+[SuppressMessage("ReSharper", "UnusedType.Global")]
+[SuppressMessage("ReSharper", "InconsistentNaming", Justification = "Harmony __instance/__result 约定")]
+public static class {PatchName}Patch { }
 ```
 
 ```csharp
-// 只有单个方法需要 → 属性形式（Compat 模块偏多）
-[SuppressMessage("ReSharper", "InconsistentNaming")]
-private static void Postfix(object __instance, ref int __result) { }
+// 整文件多处需要 → 文件级注释 + 中文原因（次多，如 17 个文件带下面第一行）
+// ReSharper disable UnusedType.Global — Harmony 反射调用
+// ReSharper disable UnusedMember.Local — Harmony 反射调用
+// ReSharper disable InconsistentNaming — Harmony __instance/__result/__state 约定
 ```
 
 ## Rider 代码检查方式
@@ -37,8 +38,13 @@ private static void Postfix(object __instance, ref int __result) { }
 | `InconsistentNaming` | Harmony `__instance`/`__result`/`__exception` 参数 | `[SuppressMessage("ReSharper", "InconsistentNaming")]` |
 | `RedundantAssignment` | Harmony `ref __result` 直接覆盖不读原值（如 `evolvePoints = 1`） | `[SuppressMessage("ReSharper", "RedundantAssignment")]` |
 | `UnusedMember.Local` | Harmony 反射调用的 Postfix/Prefix 方法 | `[SuppressMessage("ReSharper", "UnusedMember.Local")]` |
-| `UnusedType.Global` | Harmony 反射发现的 Patch 类 / ModEntry 类 | `[SuppressMessage("ReSharper", "UnusedType.Global")]` |
-| `UnusedType.Instantiation` | 只由游戏框架反射实例化的类（Power / Model） | `[SuppressMessage("ReSharper", "UnusedType.Instantiation")]` |
+| `UnusedType.Global` | Harmony 反射发现的 Patch 类 / ModEntry 类（26 处，最常见） | `[SuppressMessage("ReSharper", "UnusedType.Global")]` |
+| `UnusedMember.Global` | 嵌套类里被反射调用的方法（如 `Patches/PowersPersist/PersistPowersPatch.cs:25`） | `[SuppressMessage("ReSharper", "UnusedMember.Global", Justification = "Harmony 反射调用")]` |
+| `ClassNeverInstantiated.Global` | 只由游戏框架实例化的遗物 / Power 类（`ShunModEndlessLife.cs:24`、`OverflowPower.cs:12` 等 4 处） | `[SuppressMessage("ReSharper", "ClassNeverInstantiated.Global")]` |
+| `StringLiteralTypo` | 拼写检查误报的字符串（实测 1 处：颜色值） | `[SuppressMessage("ReSharper", "StringLiteralTypo", Justification = "#ffcc00 是有效的十六进制颜色代码")]` |
+
+> 带 `Justification = "..."` 是本仓习惯：理由写在属性里，别只留空抑制。文件级注释则用 ` — 原因` 后缀。
+| `UnusedType.Instantiation` | 只由游戏框架反射实例化的类（实证 3 处都在 `ShunMod.Shun/Relics/`，遗物类） | 文件级 `// ReSharper disable UnusedType.Instantiation — 游戏框架反射实例化` 或 `[SuppressMessage(...)]` |
 
 ## Rider 代码检查体系
 
