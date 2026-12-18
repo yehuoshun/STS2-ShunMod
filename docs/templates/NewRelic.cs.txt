@@ -51,22 +51,29 @@ public sealed class ShunMod{RelicName} : ShunRelicModel<ShunMod{RelicName}>
     //   ShunRelic.BigIconPath<ShunMod{RelicName}>()           大图标
     // 本仓没有 ShunRelic.IconPath<T>() 这个成员，别写。
 
-    // ── 游戏 hooks（以下三条签名全部来自仓库实证）──
-    // 回合开始：BountifulFrond.cs:23
+    // ── 游戏 hooks（签名来自仓库实证，实现在括号里的文件）──
+    // 回合开始：ShunMod.Shun/Relics/ShunModBountifulFrond.cs:23
     // public override async Task AfterPlayerTurnStart(PlayerChoiceContext choiceContext, Player player)
     // {
-    //     Flash();                                   // 触发遗物闪光（本仓每条 hook 都调）
-    //     await CreatureCmd.GainMaxHp(Owner.Creature, amount);   // EndlessLife.cs / BossTrophy.cs:32
+    //     Flash();                                   // 4 件遗物、4 个 hook 全都调了 Flash()
+    //     // 本仓唯一的 CreatureCmd.GainMaxHp 出现在同步 hook 里走 TaskHelper.RunSafely，
+    //     // 异步 hook 里能不能直接 await 没有实证，别照抄 await 版。
     // }
 
-    // 结算奖励：BossTrophy.cs:23（返回 true 表示已改过列表）
+    // 进入房间：ShunMod.Shun/Relics/ShunModInfiniteGirya.cs:54
+    // public override async Task AfterRoomEntered(AbstractRoom room)
+
+    // 结算奖励：ShunMod.Shun/Relics/ShunModBossTrophy.cs:23
     // public override bool TryModifyRewards(Player player, List<Reward> rewards, AbstractRoom? room)
     // {
-    //     if (player != Owner || room is not { RoomType: RoomType.Boss }) return false;
+    //     if (player != Owner || room is not { RoomType: RoomType.Boss }) return false;   // 守卫优先
     //     Flash();
-    //     TaskHelper.RunSafely(...);                 // 同步 hook 里发异步任务，见 BossTrophy.cs:32
-    //     return false;
+    //     var gain = (int)(Owner.Creature.MaxHp * 0.25m);
+    //     if (gain > 0)
+    //         TaskHelper.RunSafely(CreatureCmd.GainMaxHp(Owner.Creature, gain));          // 同步 hook 里发异步任务 :32
+    //     return false;                                                                   // 改完也返回 false
     // }
+    // 返回值语义本仓没有实证（唯一的例子改完列表仍 return false），要返回 true 先核实调用处怎么用。
     //
     // 本仓没用过的 hook 名（RewardRaised / AfterPlayerTurnEnd /
     // TryModifyRewardsPostCombat）不要照抄，先对着 sts2.dll 核实是否存在。

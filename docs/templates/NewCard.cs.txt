@@ -51,16 +51,16 @@ public class ShunMod{CardName} : CardModel(
         // 起手动画（真实写法）：
         // await CreatureCmd.TriggerAnim(owner.Creature, "Cast", owner.Character.CastAnimDelay);
 
-        // ── 本仓实证过的 API（行号 = 可参考的现有实现）──
+        // ── 本仓实证过的 API（文件名:行号 = 可直接翻开的现有实现）──
         // var prefs = new CardSelectorPrefs(CardSelectorPrefs.ExhaustSelectionPrompt, 0, int.MaxValue)
-        //     { Cancelable = true };                                  // StokeModified.cs:33 选牌参数
-        // await CardCmd.Upgrade(card, CardPreviewStyle.None);         // StokeModified.cs:60
-        // await CardCmd.Exhaust(choiceContext, card);                 // StokeModified.cs:65
-        // await CardCmd.Enchant(enchantment.ToMutable(), card, n);    // EnchantRestSiteOption.cs:89
-        // await PlayerCmd.GainEnergy(count, owner);                   // StokeModified.cs:67
-        // var newCard = owner.Creature.CombatState!.CreateCard(canonical, owner);
-        //                                                             // EndlessLife.cs:107 生成卡
-        // var pool = CardFactory.FilterForCombat(ModelDb.AllCards)    // StokeModified.cs:70 随机池
+        //     { Cancelable = true };                                  // ShunMod.Shun/Cards/ShunModStokeModified.cs:33 选牌参数
+        // CardCmd.Upgrade(cards, CardPreviewStyle.None);              // 同上 :82（传的是集合，且没 await）
+        // await CardCmd.Exhaust(choiceContext, card);                 // 同上 :65
+        // await CardCmd.Enchant(enchantment.ToMutable(), card, n);    // ShunMod.Shun/RestSite/EnchantRestSiteOption.cs:89
+        // await PlayerCmd.GainEnergy(exhaustCount, owner);            // ShunMod.Shun/Cards/ShunModStokeModified.cs:67
+        // var newCard = Owner.Creature.CombatState!.CreateCard(canonical, Owner);
+        //                                                             // ShunMod.Shun/Relics/ShunModEndlessLife.cs:107 生成卡
+        // var pool = CardFactory.FilterForCombat(ModelDb.AllCards)    // ShunMod.Shun/Cards/ShunModStokeModified.cs:70 随机池
         //     .Where(c => c.Type == CardType.Skill).ToArray();
         //
         // 本仓没有出现过的 API（CardCmd.Draw / DamageCmd.DealDamage / GoldCmd.Add /
