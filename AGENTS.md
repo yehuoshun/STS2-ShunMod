@@ -90,6 +90,7 @@ ShunMod.Core          ← 基础框架，无依赖
   DoSomething(t);
   ```
 - **每次修改后必须 `git commit + push`**，commit message 用中文
+- 仓库内每个代码文件和 Markdown 文件均不得超过 300 行；超出时按职责拆分，门面保留原公开名。
 
 ---
 
