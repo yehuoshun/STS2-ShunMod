@@ -41,6 +41,13 @@
         <PublicizeSts>false</PublicizeSts>
     </PropertyGroup>
 
+    <!-- 跳过时发警告：代码用到 sts2 internal 成员时 Debug 会报 CS0122，
+         让报错现场就能看见原因，不用去翻 AGENTS.md 坑点 13 -->
+    <Target Name="WarnPublicizerSkipped" BeforeTargets="CoreCompile"
+            Condition="'$(Configuration)' == 'Debug' and '$(PublicizeSts)' == 'false'">
+        <Warning Text="Debug 构建跳过了 Krafs.Publicizer：若报 CS0122（sts2 internal 成员不可访问），请改用 -c Release 构建（详见 AGENTS.md 坑点 13）。"/>
+    </Target>
+
     <!-- macOS -->
     <PropertyGroup Condition="'$(IsOSX)' == 'true'">
         <SteamLibraryPath Condition="'$(SteamLibraryPath)' == ''">$(HOME)/Library/Application Support/Steam/steamapps</SteamLibraryPath>
