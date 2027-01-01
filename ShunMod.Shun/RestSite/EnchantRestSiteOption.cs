@@ -46,19 +46,32 @@ public class EnchantRestSiteOption(Player owner) : RestSiteOption(owner)
     }
 
     /// <summary>
-    ///     在本地化表中注入 ENCHANT 选项条目。由 EnchantLocalizationPatch 在 LocManager 就绪后调用。
-    ///     代码注册作为 .pck JSON 加载失败时的兜底（实际中英文 JSON 文件也有同名键）。
+    ///     在本地化表中注入 ENCHANT 选项条目。由 EnchantLocalizationPatch 在 LocManager 就绪后调用，
+    ///     并随语言切换重新注入：按 LocManager.Instance.Language 选中/英文，不再用中文字面量覆盖英文表。
+    ///     代码注册作为 .pck JSON 加载失败时的兜底；JSON 正常加载时同名键内容一致。
     /// </summary>
     internal static void RegisterLocalization()
     {
-        var table = LocManager.Instance.GetTable("rest_site_ui");
-        table.MergeWith(new Dictionary<string, string>
+        try
         {
-            ["OPTION_ENCHANT.name"] = "附魔",
-            ["OPTION_ENCHANT.description"] = "为[gold]牌组[/gold]中的一张牌随机施加一个[gold]附魔[/gold]。",
-            ["OPTION_ENCHANT.prompt"] = "选择一张要附魔的牌",
-            [CustomDescKey] = "为牌组中的一张牌施加 [gold]{enchantment}[/gold]（{stacks} 层）：{enchant_desc}"
-        });
+            var zh = LocManager.Instance.Language == "zhs";
+            var table = LocManager.Instance.GetTable("rest_site_ui");
+            table.MergeWith(new Dictionary<string, string>
+            {
+                ["OPTION_ENCHANT.name"] = zh ? "附魔" : "Enchant",
+                ["OPTION_ENCHANT.description"] = zh
+                    ? "为[gold]牌组[/gold]中的一张牌随机施加一个[gold]附魔[/gold]。"
+                    : "Apply a random [gold]Enchantment[/gold] to a card in your [gold]deck[/gold].",
+                ["OPTION_ENCHANT.prompt"] = zh ? "选择一张要附魔的牌" : "Choose a card to Enchant",
+                [CustomDescKey] = zh
+                    ? "为牌组中的一张牌施加 [gold]{enchantment}[/gold]（{stacks} 层）：{enchant_desc}"
+                    : "Apply [gold]{enchantment}[/gold] ({stacks} stacks) to a card in your deck: {enchant_desc}"
+            });
+        }
+        catch (Exception e)
+        {
+            Log.Error($"[EnchantRestSiteOption] 注册本地化失败：{e.GetType().Name}: {e.Message}");
+        }
     }
 
     public override async Task<bool> OnSelect()

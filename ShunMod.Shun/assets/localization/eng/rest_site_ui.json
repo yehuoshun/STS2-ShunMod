@@ -1,5 +1,6 @@
 {
   "OPTION_ENCHANT.name": "Enchant",
   "OPTION_ENCHANT.description": "Apply a random [gold]Enchantment[/gold] to a card in your [gold]deck[/gold].",
-  "OPTION_ENCHANT.prompt": "Choose a card to Enchant"
+  "OPTION_ENCHANT.prompt": "Choose a card to Enchant",
+  "shunmod_enchant_custom_desc": "Apply [gold]{enchantment}[/gold] ({stacks} stacks) to a card in your deck: {enchant_desc}"
 }
